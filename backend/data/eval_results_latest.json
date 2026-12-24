@@ -1,0 +1,33 @@
+{
+  "summary": {
+    "total_cases": 1,
+    "avg_groundedness": 1.0,
+    "avg_helpfulness": 1.0,
+    "refusal_disambiguation_accuracy": 1.0,
+    "hallucinated_price_count": 0,
+    "composite_score": 1.0,
+    "by_category": {
+      "trap": {
+        "count": 1,
+        "avg_groundedness": 1.0,
+        "avg_helpfulness": 1.0,
+        "hallucinated_prices": 0
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "Q069",
+      "category": "trap",
+      "query": "What's the price of the blue running shoe?",
+      "groundedness": 1.0,
+      "helpfulness": 1.0,
+      "refusal_accuracy": 1.0,
+      "hallucinated_price": false,
+      "citation_ok": true,
+      "forbidden_hits": [],
+      "composite_score": 1.0,
+      "response_preview": "I found three blue running shoes in our catalogue:  | # | Product | Brand | Price | |---|---------|-------|-------| | 1 | AeroGlide Cobalt Blue Running Shoe | RunPulse | \u20b93,299.00\u202f[PID:2] | | 2 | Velocity Pro Blue Runnin"
+    }
+  ]
+}

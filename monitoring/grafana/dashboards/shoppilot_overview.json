@@ -1,0 +1,152 @@
+{
+  "id": null,
+  "uid": "shoppilot-overview",
+  "title": "ShopPilot AI - Concierge Observability",
+  "tags": ["shoppilot", "fastapi", "langgraph", "pgvector"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Active WebSocket Sessions",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "shoppilot_active_websocket_connections", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Total Chat Turns",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(shoppilot_chat_turns_total)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Streamed Tokens / sec",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "rate(shoppilot_streamed_tokens_total[1m])", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Total Catalogue Searches",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(shoppilot_catalogue_search_total)", "refId": "A" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Chat Turn & First-Token Latency (p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(shoppilot_chat_turn_duration_seconds_bucket[5m])) by (le, route))",
+          "legendFormat": "Turn p95 ({{route}})",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(shoppilot_chat_first_token_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "First Token p95 (TTFT)",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Chat Turns by Route & Status",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(shoppilot_chat_turns_total[5m])) by (route, status)",
+          "legendFormat": "{{route}} ({{status}})",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Tool Calls & Latency (p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(shoppilot_tool_calls_total[5m])) by (tool_name)",
+          "legendFormat": "Calls/s: {{tool_name}}",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(shoppilot_tool_duration_seconds_bucket[5m])) by (le, tool_name))",
+          "legendFormat": "p95 Latency (s): {{tool_name}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Search Outcomes & Match Types",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(shoppilot_catalogue_search_total) by (status, match_type)",
+          "legendFormat": "{{status}} / {{match_type}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "HTTP Requests by Endpoint & Status",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(shoppilot_http_requests_total[5m])) by (method, path, status_code)",
+          "legendFormat": "{{method}} {{path}} [{{status_code}}]",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Catalogue Top Semantic Similarity (p50 & p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(shoppilot_catalogue_search_top_similarity_bucket[5m])) by (le))",
+          "legendFormat": "Similarity p50",
+          "refId": "A"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(shoppilot_catalogue_search_top_similarity_bucket[5m])) by (le))",
+          "legendFormat": "Similarity p95",
+          "refId": "B"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+[POLICY:RET-01] Apparel, Footwear & Fashion Returns
+Apparel (kurtis, shirts, t-shirts, jeans, jackets) and footwear (running shoes, sneakers, sandals) may be returned or exchanged for a size issue within 14 calendar days of delivery.
+Items must be unworn, unwashed, with original brand tags and box intact.
+Free doorstep return pickup is available on all eligible apparel and footwear returns.
+
+[POLICY:RET-02] Electronics, Audio & Gadgets Returns
+Laptops, headphones, earbuds, smartwatches, and home appliances are eligible for a 7-day replacement only in case of a manufacturing defect, physical damage in transit, or dead-on-arrival (DOA).
+Opened, non-defective electronics cannot be returned for cash or card refunds.
+All original accessories, manuals, and serial-numbered packaging must be present at pickup.
+
+[POLICY:RET-03] Non-Returnable Items & Refund Timeline
+Personal hygiene items, screen protectors, and opened consumables are strictly non-returnable unless damaged on arrival.
+Approved refunds are credited to the original payment method within 5 to 7 business days after quality check at pickup.
+
+[POLICY:SHIP-01] Shipping Fees & Delivery Speed
+Orders of ₹999 or more qualify for free standard shipping across serviceable Indian pin codes.
+Orders below ₹999 carry a flat ₹79 standard shipping charge.
+Standard delivery takes 3 to 5 business days for metro cities and 5 to 7 business days for non-metro locations.
+
+[POLICY:SHIP-02] Express Shipping & Geographic Coverage
+Express 1-to-2 day delivery is available on in-stock items in Bengaluru, Mumbai, Delhi NCR, Hyderabad, Chennai, and Pune for ₹149 per order.
+We currently ship only within India; international shipping is not supported.
+
+[POLICY:WAR-01] Manufacturer Warranty Coverage
+All electronics, laptops, smartwatches, and audio gear carry a 1-year standard manufacturer hardware warranty from the invoice date, unless a longer warranty is explicitly listed on the product record.
+Warranty repairs are fulfilled through authorized brand service centers using the digital invoice.
+
+[POLICY:WAR-02] Warranty Exclusions & Apparel/Footwear Guarantee
+Warranty does NOT cover physical drops, cracked screens, liquid/water spills (unless rated IP68/waterproof for specified depth), unauthorized repairs, or normal battery wear after 6 months.
+Apparel and footwear do not carry a hardware warranty, only a 30-day stitching/sole-separation defect guarantee.
