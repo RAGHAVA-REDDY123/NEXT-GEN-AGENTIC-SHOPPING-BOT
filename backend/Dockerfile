@@ -20,6 +20,10 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Pre-cache embedding and Cross-Encoder reranking models inside the image for fast startup.
 RUN python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('all-MiniLM-L6-v2'); CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')"
 
+ENV MALLOC_ARENA_MAX=2 \
+    OMP_NUM_THREADS=1 \
+    TOKENIZERS_PARALLELISM=false
+
 COPY backend ./backend
 COPY app.py ./app.py
 

@@ -1,8 +1,12 @@
+import gc
 import json
+import os
 import re
 import sys
 from decimal import Decimal
 from pathlib import Path
+
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 from sqlalchemy import text
 
@@ -59,7 +63,7 @@ def _parse_policy_sections():
     return sections
 
 
-def seed_database(batch_size=250):
+def seed_database(batch_size=50):
     if not CATALOGUE_FILE.exists():
         raise FileNotFoundError(f"Catalogue file missing: {CATALOGUE_FILE}")
 
@@ -79,43 +83,57 @@ def seed_database(batch_size=250):
     Base.metadata.create_all(bind=engine)
 
     model = get_embedding_model()
-    print(f"Encoding embeddings for {len(catalogue)} products and {len(policy_sections)} policy sections...")
-
-    product_texts = []
-    review_texts = []
-    for item in catalogue:
-        product_texts.append(build_product_embedding_text(item))
-        for review in item.get("reviews", []):
-            review_texts.append(f"{item['title']} | {review['title']} | {review['comment']}")
-
-    product_vectors = model.encode(
-        product_texts, batch_size=128, normalize_embeddings=True, show_progress_bar=False
-    ).tolist()
-
-    if review_texts:
-        review_vectors = model.encode(
-            review_texts, batch_size=128, normalize_embeddings=True, show_progress_bar=False
-        ).tolist()
-    else:
-        review_vectors = []
+    total_products = len(catalogue)
+    print(f"Encoding & seeding {total_products} products and {len(policy_sections)} policy sections in chunks of {batch_size}...")
 
     policy_texts = []
     for sec in policy_sections:
         policy_texts.append(f"{sec['title']} | {sec['category']} | {sec['content']}")
 
     policy_vectors = model.encode(
-        policy_texts, batch_size=32, normalize_embeddings=True, show_progress_bar=False
+        policy_texts, batch_size=16, normalize_embeddings=True, show_progress_bar=False
     ).tolist()
 
-    print("Batch inserting products, reviews, and policy sections into PostgreSQL...")
-    review_idx = 0
     total_reviews = 0
 
     with get_db_session() as db:
-        for start in range(0, len(catalogue), batch_size):
-            chunk = catalogue[start : start + batch_size]
-            product_objects = []
+        policy_objects = []
+        for idx, sec in enumerate(policy_sections):
+            policy_objects.append(
+                PolicySection(
+                    section_code=sec["section_code"],
+                    category=sec["category"],
+                    title=sec["title"],
+                    content=sec["content"],
+                    embedding=policy_vectors[idx],
+                )
+            )
+        db.add_all(policy_objects)
+        db.flush()
+        db.expunge_all()
 
+        for start in range(0, total_products, batch_size):
+            chunk = catalogue[start : start + batch_size]
+
+            chunk_product_texts = []
+            chunk_review_texts = []
+            for item in chunk:
+                chunk_product_texts.append(build_product_embedding_text(item))
+                for review in item.get("reviews", []):
+                    chunk_review_texts.append(f"{item['title']} | {review['title']} | {review['comment']}")
+
+            chunk_product_vectors = model.encode(
+                chunk_product_texts, batch_size=16, normalize_embeddings=True, show_progress_bar=False
+            ).tolist()
+
+            if chunk_review_texts:
+                chunk_review_vectors = model.encode(
+                    chunk_review_texts, batch_size=16, normalize_embeddings=True, show_progress_bar=False
+                ).tolist()
+            else:
+                chunk_review_vectors = []
+
+            product_objects = []
             for offset, item in enumerate(chunk):
                 reviews = item.get("reviews", [])
                 product = Product(
@@ -131,7 +149,7 @@ def seed_database(batch_size=250):
                     category=item["category"],
                     rating=Decimal(f"{float(item.get('rating', 4.0)):.2f}"),
                     review_count=len(reviews),
-                    embedding=product_vectors[start + offset],
+                    embedding=chunk_product_vectors[offset],
                 )
                 product_objects.append(product)
 
@@ -139,6 +157,7 @@ def seed_database(batch_size=250):
             db.flush()
 
             review_objects = []
+            chunk_review_idx = 0
             for product, item in zip(product_objects, chunk):
                 for rev in item.get("reviews", []):
                     review_objects.append(
@@ -149,28 +168,24 @@ def seed_database(batch_size=250):
                             title=rev["title"],
                             comment=rev["comment"],
                             helpful_votes=int(rev.get("votes", 0)),
-                            embedding=review_vectors[review_idx],
+                            embedding=chunk_review_vectors[chunk_review_idx],
                         )
                     )
-                    review_idx += 1
+                    chunk_review_idx += 1
                     total_reviews += 1
 
             if review_objects:
                 db.add_all(review_objects)
                 db.flush()
 
-        policy_objects = []
-        for idx, sec in enumerate(policy_sections):
-            policy_objects.append(
-                PolicySection(
-                    section_code=sec["section_code"],
-                    category=sec["category"],
-                    title=sec["title"],
-                    content=sec["content"],
-                    embedding=policy_vectors[idx],
-                )
-            )
-        db.add_all(policy_objects)
+            db.expunge_all()
+            del chunk_product_texts, chunk_review_texts, chunk_product_vectors, chunk_review_vectors
+            del product_objects, review_objects
+            gc.collect()
+
+            done_count = min(start + batch_size, total_products)
+            if done_count % 500 == 0 or done_count == total_products:
+                print(f"Seeded {done_count}/{total_products} products ({total_reviews} reviews)...")
 
     print("Building TSVECTOR full-text search & pgvector HNSW indexes...")
     with engine.begin() as conn:

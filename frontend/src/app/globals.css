@@ -5,6 +5,8 @@
 :root {
   --background: #0B0F19;
   --foreground: #F9FAFB;
+  --font-jakarta: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
