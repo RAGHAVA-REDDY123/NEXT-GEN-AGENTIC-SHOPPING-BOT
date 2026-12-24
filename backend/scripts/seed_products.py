@@ -187,69 +187,81 @@ def seed_database(batch_size=50):
             if done_count % 500 == 0 or done_count == total_products:
                 print(f"Seeded {done_count}/{total_products} products ({total_reviews} reviews)...")
 
+    build_indexes()
+    print(f"Seed complete: {len(catalogue)} products, {total_reviews} reviews, {len(policy_sections)} policy sections.")
+
+
+def build_indexes():
     print("Building TSVECTOR full-text search & pgvector HNSW indexes...")
     with engine.begin() as conn:
-        conn.execute(
-            text(
-                """
-                UPDATE products p
-                SET search_vector = to_tsvector(
-                    'english',
-                    coalesce(p.title, '') || ' ' ||
-                    coalesce(p.brand, '') || ' ' ||
-                    coalesce(p.category, '') || ' ' ||
-                    coalesce(p.description, '') || ' ' ||
-                    coalesce(p.attributes::text, '') || ' ' ||
-                    coalesce(p.tags::text, '') || ' ' ||
-                    coalesce(r.review_text, '')
+        # Disable parallel index workers so Postgres does not exceed container /dev/shm (64 MB on Railway).
+        conn.execute(text("SET LOCAL max_parallel_maintenance_workers = 0;"))
+        conn.execute(text("SET LOCAL maintenance_work_mem = '32MB';"))
+
+        if conn.execute(text("SELECT 1 FROM products WHERE search_vector IS NULL LIMIT 1;")).first():
+            conn.execute(
+                text(
+                    """
+                    UPDATE products p
+                    SET search_vector = to_tsvector(
+                        'english',
+                        coalesce(p.title, '') || ' ' ||
+                        coalesce(p.brand, '') || ' ' ||
+                        coalesce(p.category, '') || ' ' ||
+                        coalesce(p.description, '') || ' ' ||
+                        coalesce(p.attributes::text, '') || ' ' ||
+                        coalesce(p.tags::text, '') || ' ' ||
+                        coalesce(r.review_text, '')
+                    )
+                    FROM (
+                        SELECT
+                            pr.product_id,
+                            string_agg(coalesce(pr.title, '') || ' ' || coalesce(pr.comment, ''), ' ') AS review_text
+                        FROM product_reviews pr
+                        GROUP BY pr.product_id
+                    ) r
+                    WHERE p.id = r.product_id AND p.search_vector IS NULL;
+                    """
                 )
-                FROM (
-                    SELECT
-                        pr.product_id,
-                        string_agg(coalesce(pr.title, '') || ' ' || coalesce(pr.comment, ''), ' ') AS review_text
-                    FROM product_reviews pr
-                    GROUP BY pr.product_id
-                ) r
-                WHERE p.id = r.product_id;
-                """
             )
-        )
-        conn.execute(
-            text(
-                """
-                UPDATE products
-                SET search_vector = to_tsvector(
-                    'english',
-                    coalesce(title, '') || ' ' ||
-                    coalesce(brand, '') || ' ' ||
-                    coalesce(category, '') || ' ' ||
-                    coalesce(description, '') || ' ' ||
-                    coalesce(attributes::text, '') || ' ' ||
-                    coalesce(tags::text, '')
+            conn.execute(
+                text(
+                    """
+                    UPDATE products
+                    SET search_vector = to_tsvector(
+                        'english',
+                        coalesce(title, '') || ' ' ||
+                        coalesce(brand, '') || ' ' ||
+                        coalesce(category, '') || ' ' ||
+                        coalesce(description, '') || ' ' ||
+                        coalesce(attributes::text, '') || ' ' ||
+                        coalesce(tags::text, '')
+                    )
+                    WHERE search_vector IS NULL;
+                    """
                 )
-                WHERE search_vector IS NULL;
-                """
             )
-        )
-        conn.execute(
-            text(
-                """
-                UPDATE policy_sections
-                SET search_vector = to_tsvector(
-                    'english',
-                    coalesce(section_code, '') || ' ' ||
-                    coalesce(category, '') || ' ' ||
-                    coalesce(title, '') || ' ' ||
-                    coalesce(content, '')
-                );
-                """
+
+        if conn.execute(text("SELECT 1 FROM policy_sections WHERE search_vector IS NULL LIMIT 1;")).first():
+            conn.execute(
+                text(
+                    """
+                    UPDATE policy_sections
+                    SET search_vector = to_tsvector(
+                        'english',
+                        coalesce(section_code, '') || ' ' ||
+                        coalesce(category, '') || ' ' ||
+                        coalesce(title, '') || ' ' ||
+                        coalesce(content, '')
+                    )
+                    WHERE search_vector IS NULL;
+                    """
+                )
             )
-        )
+
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_products_embedding_hnsw ON products USING hnsw (embedding vector_cosine_ops);"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reviews_embedding_hnsw ON product_reviews USING hnsw (embedding vector_cosine_ops);"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_policy_embedding_hnsw ON policy_sections USING hnsw (embedding vector_cosine_ops);"))
-
-    print(f"Seed complete: {len(catalogue)} products, {total_reviews} reviews, {len(policy_sections)} policy sections.")
 
 
 def _is_database_seeded():
@@ -260,7 +272,7 @@ def _is_database_seeded():
                 return False
             count = conn.execute(text("SELECT COUNT(*) FROM products;")).scalar() or 0
             if count > 0:
-                print(f"Database already seeded ({count} products). Skipping.")
+                print(f"Database already seeded ({count} products). Ensuring indexes...")
                 return True
     except Exception:
         return False
@@ -269,5 +281,6 @@ def _is_database_seeded():
 
 if __name__ == "__main__":
     if "--if-empty" in sys.argv and _is_database_seeded():
+        build_indexes()
         raise SystemExit(0)
     seed_database()
